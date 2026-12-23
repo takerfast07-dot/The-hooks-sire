@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>HustleGram Admin — Command Center</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --bg:#090e18; --rail:#0f1726; --surface:#141f33; --surface-2:#1b2942; --line:#24344f;
+    --fg:#f3f7ff; --muted:#8fa3c2; --blue:#0066ff; --cyan:#00c6ff;
+    --green:#22c55e; --amber:#f59e0b; --red:#ef4444;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:13.5px;display:flex;min-height:100vh}
+  .gate{position:fixed;inset:0;background:var(--bg);z-index:100;display:flex;align-items:center;justify-content:center;padding:20px}
+  .gate-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;max-width:360px;width:100%;padding:26px;text-align:center}
+  .gate-card input{width:100%;background:var(--bg);border:1px solid var(--line);color:var(--fg);padding:11px 12px;border-radius:10px;margin:12px 0;font-family:inherit}
+
+  .sidebar{width:236px;background:var(--rail);border-right:1px solid var(--line);padding:18px 14px;display:flex;flex-direction:column;flex-shrink:0}
+  .logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--blue),var(--cyan));display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff}
+  .nav{display:flex;justify-content:space-between;align-items:center;width:100%;padding:10px 12px;border-radius:9px;border:0;background:transparent;color:var(--muted);font-weight:600;cursor:pointer;margin-bottom:4px;font-family:inherit}
+  .nav.active{background:rgba(0,102,255,.18);color:var(--cyan)}
+  .badge{font-size:11px;padding:1px 7px;border-radius:999px;background:var(--surface-2);color:var(--fg)}
+
+  .main{flex:1;display:flex;flex-direction:column;min-width:0}
+  .topbar{display:flex;justify-content:space-between;align-items:center;padding:14px 22px;border-bottom:1px solid var(--line);background:var(--rail);gap:10px;flex-wrap:wrap}
+  .content{padding:20px 22px 48px;max-width:1320px;width:100%}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
+  .kpi{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:15px}
+  .kpi-val{font-size:25px;font-weight:700;margin-top:6px}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:16px}
+  .card-head{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line);gap:10px;flex-wrap:wrap}
+  .card-body{padding:16px 18px}
+  table{width:100%;border-collapse:collapse}
+  th,td{padding:11px 14px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{font-size:10.5px;text-transform:uppercase;color:var(--muted);background:rgba(255,255,255,.02)}
+  .btn{padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:var(--surface-2);color:var(--fg);font-size:12px;font-weight:600;cursor:pointer;font-family:inherit}
+  .btn.primary{background:linear-gradient(135deg,var(--blue),var(--cyan));border:0;color:#fff}
+  .btn.amber{background:rgba(245,158,11,.16);border-color:rgba(245,158,11,.4);color:#fbbf24}
+  .btn.red{background:rgba(239,68,68,.16);border-color:rgba(239,68,68,.4);color:#fca5a5}
+  .btn.green{background:rgba(34,197,94,.16);border-color:rgba(34,197,94,.4);color:#4ade80}
+  input.inp,select.inp{background:var(--bg);border:1px solid var(--line);color:var(--fg);padding:8px 11px;border-radius:8px;font-family:inherit}
+  .pill{padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700}
+  .pill.ok{background:rgba(34,197,94,.16);color:#4ade80}
+  .pill.muted{background:rgba(245,158,11,.16);color:#fbbf24}
+  .pill.banned{background:rgba(239,68,68,.16);color:#fca5a5}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+  .pcard{background:var(--bg);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .pcard img{width:100%;height:150px;object-fit:cover}
+</style>
+</head>
+<body>
+  <div class="gate" id="gate">
+    <div class="gate-card">
+      <div class="logo" style="margin:0 auto 10px;width:44px;height:44px">HG</div>
+      <h2 style="margin:0 0 6px">Admin Unlock</h2>
+      <div style="color:var(--muted);font-size:12.5px">Enter the HustleGram command center password.</div>
+      <input type="password" id="adminPass" placeholder="Password" onkeydown="if(event.key==='Enter') unlockAdmin()" />
+      <div id="gateErr" style="color:#fca5a5;font-size:12px;min-height:16px;margin-bottom:8px"></div>
+      <button class="btn primary" style="width:100%;padding:10px" onclick="unlockAdmin()">Unlock Panel</button>
+    </div>
+  </div>
+
+  <aside class="sidebar">
+    <div style="display:flex;align-items:center;gap:10px;padding-bottom:16px;border-bottom:1px solid var(--line);margin-bottom:14px">
+      <div class="logo">HG</div>
+      <div><div style="font-weight:700">HustleGram</div><div style="font-size:11px;color:var(--muted)">Admin Panel</div></div>
+    </div>
+    <button class="nav active" onclick="showTab('controls',this)"><span>Group Controls</span></button>
+    <button class="nav" onclick="showTab('users',this)"><span>Users</span><span class="badge" id="uBadge">0</span></button>
+    <button class="nav" onclick="showTab('messages',this)"><span>Messages</span><span class="badge" id="mBadge">0</span></button>
+    <button class="nav" onclick="showTab('media',this)"><span>Photos &amp; Files</span><span class="badge" id="fBadge">0</span></button>
+    <button class="nav" onclick="showTab('audit',this)"><span>Audit Log</span><span class="badge" id="aBadge">0</span></button>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <h1 id="title" style="margin:0;font-size:18px">Group Controls</h1>
+      <div style="display:flex;gap:8px">
+        <button class="btn" onclick="loadAll()">Refresh</button>
+        <a class="btn primary" href="index.html" target="_blank" style="text-decoration:none">Open index.html</a>
+      </div>
+    </header>
+
+    <div class="content">
+      <div class="kpis">
+        <div class="kpi"><div style="color:var(--muted);font-size:11px;text-transform:uppercase">Members</div><div class="kpi-val" id="kUsers">0</div></div>
+        <div class="kpi"><div style="color:var(--muted);font-size:11px;text-transform:uppercase">Messages</div><div class="kpi-val" id="kMsgs">0</div></div>
+        <div class="kpi"><div style="color:var(--muted);font-size:11px;text-transform:uppercase">Photos &amp; Files</div><div class="kpi-val" id="kMedia">0</div></div>
+        <div class="kpi"><div style="color:var(--muted);font-size:11px;text-transform:uppercase">Muted / Banned</div><div class="kpi-val" id="kMod" style="color:#fbbf24">0 / 0</div></div>
+      </div>
+
+      <section id="tab-controls" class="card">
+        <div class="card-head"><h3>Telegram-Style Group Controls</h3></div>
+        <div class="card-body" style="display:grid;gap:16px;max-width:660px">
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:12px;background:var(--bg);border:1px solid var(--line);border-radius:10px">
+            <div><b>Lock Group Chat</b><div style="color:var(--muted);font-size:12px">Blocks all members from sending messages live.</div></div>
+            <button class="btn amber" id="lockBtn" onclick="toggleLock()">Lock Group</button>
+          </div>
+          <div>
+            <label style="display:block;font-size:11px;color:var(--muted);text-transform:uppercase;margin-bottom:6px">Pinned Banner Notice</label>
+            <div style="display:flex;gap:8px">
+              <input class="inp" id="pinnedInput" style="flex:1" />
+              <button class="btn primary" onclick="savePinned()">Save Pin</button>
+            </div>
+          </div>
+          <div>
+            <label style="display:block;font-size:11px;color:var(--muted);text-transform:uppercase;margin-bottom:6px">Slow Mode</label>
+            <select class="inp" id="slowSel" onchange="saveSlow()">
+              <option value="0">Off</option><option value="5">5s</option><option value="15">15s</option><option value="30">30s</option><option value="60">60s</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-users" class="card" style="display:none">
+        <div class="card-head"><h3>Members</h3><input class="inp" id="userQ" placeholder="Search..." oninput="renderUsers()" /></div>
+        <div style="overflow-x:auto">
+          <table><thead><tr><th>Name</th><th>Handle</th><th>Status</th><th>Actions</th></tr></thead><tbody id="usersBody"></tbody></table>
+        </div>
+      </section>
+
+      <section id="tab-messages" class="card" style="display:none">
+        <div class="card-head"><h3>Messages</h3></div>
+        <div style="overflow-x:auto">
+          <table><thead><tr><th>Sender</th><th>Content</th><th>Pinned</th><th>Time</th><th>Actions</th></tr></thead><tbody id="msgsBody"></tbody></table>
+        </div>
+      </section>
+
+      <section id="tab-media" class="card" style="display:none">
+        <div class="card-head"><h3>Photos &amp; Documents</h3></div>
+        <div class="card-body"><div class="grid" id="mediaGrid"></div></div>
+      </section>
+
+      <section id="tab-audit" class="card" style="display:none">
+        <div class="card-head"><h3>Audit Log</h3></div>
+        <div class="card-body" id="auditList" style="display:grid;gap:8px"></div>
+      </section>
+    </div>
+  </div>
+
+<script>
+  const ADMIN_PASS = 'Emma@123';
+  const SUPABASE_URL = 'https://gbwahpenegbstnheruyi.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_BCicm09fPMHJSzxh-J4ATA_Yodb9See';
+  const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  let users = [], messages = [], logs = [];
+  let settings = { is_locked:false, pinned_notice:'', pinned_message_id:null, slow_mode_sec:0 };
+
+  function esc(s) { return String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+  function unlockAdmin() {
+    const val = document.getElementById('adminPass').value;
+    if (val === ADMIN_PASS) {
+      sessionStorage.setItem('hg_admin_ok', '1');
+      document.getElementById('gate').style.display = 'none';
+      loadAll();
+    } else {
+      document.getElementById('gateErr').textContent = 'Incorrect password.';
+    }
+  }
+
+  function showTab(name, btn) {
+    document.querySelectorAll('.nav').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('title').textContent = btn.firstChild.textContent;
+    ['controls','users','messages','media','audit'].forEach(t => {
+      document.getElementById('tab-' + t).style.display = t === name ? 'block' : 'none';
+    });
+  }
+
+  async function audit(action, target, detail) {
+    await db.from('hg_audit_logs').insert({ action, target, detail });
+  }
+
+  async function loadAll() {
+    const [uRes, mRes, sRes, aRes] = await Promise.all([
+      db.from('hg_users').select('*').order('created_at', { ascending: false }),
+      db.from('hg_messages').select('*').order('created_at', { ascending: false }).limit(250),
+      db.from('hg_settings').select('*').eq('id', 1).maybeSingle(),
+      db.from('hg_audit_logs').select('*').order('created_at', { ascending: false }).limit(100)
+    ]);
+    users = uRes.data || [];
+    messages = mRes.data || [];
+    if (sRes.data) settings = sRes.data;
+    logs = aRes.data || [];
+
+    const media = messages.filter(m => m.photo_data || m.file_data || m.audio_data);
+    document.getElementById('kUsers').textContent = users.length;
+    document.getElementById('uBadge').textContent = users.length;
+    document.getElementById('kMsgs').textContent = messages.length;
+    document.getElementById('mBadge').textContent = messages.length;
+    document.getElementById('kMedia').textContent = media.length;
+    document.getElementById('fBadge').textContent = media.length;
+    document.getElementById('aBadge').textContent = logs.length;
+    document.getElementById('kMod').textContent = `${users.filter(u=>u.is_muted).length} / ${users.filter(u=>u.is_banned).length}`;
+
+    const lockBtn = document.getElementById('lockBtn');
+    lockBtn.textContent = settings.is_locked ? 'Unlock Group' : 'Lock Group';
+    lockBtn.className = settings.is_locked ? 'btn green' : 'btn amber';
+    document.getElementById('pinnedInput').value = settings.pinned_notice || '';
+    document.getElementById('slowSel').value = String(settings.slow_mode_sec || 0);
+
+    renderUsers(); renderMsgs(); renderMedia(); renderAudit();
+  }
+
+  function renderUsers() {
+    const q = (document.getElementById('userQ').value || '').toLowerCase();
+    const list = users.filter(u => (u.display_name + ' ' + u.handle).toLowerCase().includes(q));
+    document.getElementById('usersBody').innerHTML = list.map(u => `
+      <tr>
+        <td><b>${esc(u.display_name)}</b></td>
+        <td style="color:var(--cyan)">@${esc(u.handle)}</td>
+        <td>${u.is_banned ? '<span class="pill banned">Banned</span>' : (u.is_muted ? '<span class="pill muted">Muted</span>' : '<span class="pill ok">Active</span>')}</td>
+        <td style="display:flex;gap:6px">
+          <button class="btn amber" onclick="setMod('${esc(u.id)}','is_muted',${!u.is_muted},'@${esc(u.handle)}')">${u.is_muted?'Unmute':'Mute'}</button>
+          <button class="btn red" onclick="setMod('${esc(u.id)}','is_banned',${!u.is_banned},'@${esc(u.handle)}')">${u.is_banned?'Unban':'Ban'}</button>
+          <button class="btn" onclick="delUser('${esc(u.id)}','@${esc(u.handle)}')">Delete</button>
+        </td>
+      </tr>
+    `).join('') || '<tr><td colspan="4" style="color:var(--muted)">No members.</td></tr>';
+  }
+
+  function renderMsgs() {
+    document.getElementById('msgsBody').innerHTML = messages.map(m => `
+      <tr>
+        <td><b>${esc(m.display_name)}</b> <span style="color:var(--muted)">@${esc(m.handle)}</span></td>
+        <td style="max-width:320px;white-space:normal">${esc(m.content || m.file_name || (m.audio_data?'Voice note':'Photo'))}</td>
+        <td>${m.is_pinned ? 'Yes' : '—'}</td>
+        <td style="color:var(--muted)">${esc(new Date(m.created_at).toLocaleString())}</td>
+        <td style="display:flex;gap:6px">
+          <button class="btn" onclick="pinMsg('${esc(m.id)}',${!m.is_pinned})">${m.is_pinned?'Unpin':'Pin'}</button>
+          <button class="btn red" onclick="delMsg('${esc(m.id)}')">Delete</button>
+        </td>
+      </tr>
+    `).join('') || '<tr><td colspan="5" style="color:var(--muted)">No messages.</td></tr>';
+  }
+
+  function renderMedia() {
+    const items = messages.filter(m => m.photo_data || m.file_data || m.audio_data);
+    document.getElementById('mediaGrid').innerHTML = items.map(m => `
+      <div class="pcard">
+        ${m.photo_data ? `<img src="${esc(m.photo_data)}" alt="media" />` : `<div style="height:150px;display:flex;align-items:center;justify-content:center;color:var(--muted)">${m.audio_data?'Voice Note':esc(m.file_name)}</div>`}
+        <div style="padding:10px;display:flex;justify-content:space-between;align-items:center">
+          <span style="font-size:12px">@${esc(m.handle)}</span>
+          <button class="btn red" onclick="delMsg('${esc(m.id)}')">Delete</button>
+        </div>
+      </div>
+    `).join('') || '<div style="color:var(--muted)">No media yet.</div>';
+  }
+
+  function renderAudit() {
+    document.getElementById('auditList').innerHTML = logs.map(l => `
+      <div style="padding:10px 12px;background:var(--bg);border:1px solid var(--line);border-radius:9px;display:flex;justify-content:space-between;gap:12px">
+        <div><b style="color:var(--cyan)">${esc(l.action)}</b> ${esc(l.target)} — ${esc(l.detail)}</div>
+        <div style="color:var(--muted);font-size:11.5px">${esc(new Date(l.created_at).toLocaleString())}</div>
+      </div>
+    `).join('') || '<div style="color:var(--muted)">No audit logs yet.</div>';
+  }
+
+  async function toggleLock() {
+    const next = !settings.is_locked;
+    await db.from('hg_settings').update({ is_locked: next }).eq('id', 1);
+    await audit(next ? 'LOCK_GROUP' : 'UNLOCK_GROUP', 'group', '');
+    loadAll();
+  }
+  async function savePinned() {
+    const val = document.getElementById('pinnedInput').value.trim();
+    await db.from('hg_settings').update({ pinned_notice: val }).eq('id', 1);
+    await audit('PIN_NOTICE', 'group', val);
+    loadAll();
+  }
+  async function saveSlow() {
+    const sec = Number(document.getElementById('slowSel').value);
+    await db.from('hg_settings').update({ slow_mode_sec: sec }).eq('id', 1);
+    await audit('SLOW_MODE', 'group', `${sec}s`);
+    loadAll();
+  }
+  async function setMod(id, col, val, handle) {
+    await db.from('hg_users').update({ [col]: val }).eq('id', id);
+    await audit(col === 'is_banned' ? (val?'BAN':'UNBAN') : (val?'MUTE':'UNMUTE'), handle, '');
+    loadAll();
+  }
+  async function delUser(id, handle) {
+    if (!confirm(`Delete ${handle} and all their messages?`)) return;
+    await db.from('hg_users').delete().eq('id', id);
+    await audit('DELETE_USER', handle, '');
+    loadAll();
+  }
+  async function pinMsg(id, pin) {
+    await db.from('hg_messages').update({ is_pinned: pin }).eq('id', id);
+    await db.from('hg_settings').update({ pinned_message_id: pin ? id : null }).eq('id', 1);
+    await audit(pin ? 'PIN_MSG' : 'UNPIN_MSG', id, '');
+    loadAll();
+  }
+  async function delMsg(id) {
+    await db.from('hg_messages').delete().eq('id', id);
+    await audit('DELETE_MSG', id, '');
+    loadAll();
+  }
+
+  db.channel('hg-admin-sync')
+    .on('postgres_changes', { event:'*', schema:'public', table:'hg_users' }, loadAll)
+    .on('postgres_changes', { event:'*', schema:'public', table:'hg_messages' }, loadAll)
+    .on('postgres_changes', { event:'*', schema:'public', table:'hg_settings' }, loadAll)
+    .on('postgres_changes', { event:'*', schema:'public', table:'hg_audit_logs' }, loadAll)
+    .subscribe();
+
+  if (sessionStorage.getItem('hg_admin_ok') === '1') {
+    document.getElementById('gate').style.display = 'none';
+    loadAll();
+  }
+</script>
+</body>
+</html>
